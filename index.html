@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GEDCOM Atlas — Open-Source Genealogy Map</title>
+
+  <!-- Leaflet & MarkerCluster (Open Source, BSD-2-Clause / MIT) -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
+    crossorigin=""
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-layout">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="10" r="3" />
+            <path d="M12 2a8 8 0 0 0-8 8c0 5.4 8 12 8 12s8-6.6 8-12a8 8 0 0 0-8-8Z" />
+          </svg>
+        </div>
+        <div>
+          <h1>GEDCOM Atlas</h1>
+          <p class="subtitle">Birth, Marriage, Divorce, Death &amp; Burial Map (Leaflet + OSM)</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="sample-pills">
+          <span class="pill-label">Samples:</span>
+          <button id="load-kennedy-btn" class="btn btn-secondary btn-sm" type="button">
+            Kennedy Family
+          </button>
+          <button id="load-barron-btn" class="btn btn-secondary btn-sm" type="button">
+            Barron Tree (7.7k)
+          </button>
+        </div>
+
+        <label class="btn btn-primary btn-sm file-btn">
+          <input id="file-input" type="file" accept=".ged,.gedcom,text/plain" hidden />
+          <span>Open .ged File</span>
+        </label>
+
+        <button id="toggle-sidebar-btn" class="btn btn-ghost btn-sm" type="button" title="Toggle sidebar">
+          Panel
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="workspace">
+      <!-- Left Sidebar -->
+      <aside id="sidebar" class="sidebar">
+        <!-- Dataset Summary -->
+        <section class="card summary-card">
+          <div class="card-header">
+            <h2 id="file-title">No file loaded</h2>
+            <span id="file-badge" class="badge">Ready</span>
+          </div>
+          <div class="stats-row">
+            <div class="mini-stat">
+              <strong id="stat-people">0</strong>
+              <span>People</span>
+            </div>
+            <div class="mini-stat">
+              <strong id="stat-families">0</strong>
+              <span>Families</span>
+            </div>
+            <div class="mini-stat">
+              <strong id="stat-mapped">0</strong>
+              <span>Mapped Pins</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Event Layers -->
+        <section class="card">
+          <div class="card-header">
+            <h2>Event Markers</h2>
+            <label class="switch-inline" title="Cluster nearby markers and spiderfy overlapping ones">
+              <input id="cluster-toggle" type="checkbox" checked />
+              <span>Cluster</span>
+            </label>
+          </div>
+
+          <div class="layer-list">
+            <label class="layer-item">
+              <input id="filter-birt" type="checkbox" checked />
+              <span class="swatch swatch-birt" aria-hidden="true"></span>
+              <span class="layer-name">Birthplaces</span>
+              <span id="count-birt" class="layer-count">0</span>
+            </label>
+
+            <label class="layer-item">
+              <input id="filter-marr" type="checkbox" checked />
+              <span class="swatch swatch-marr" aria-hidden="true"></span>
+              <span class="layer-name">Marriages (with Spouse)</span>
+              <span id="count-marr" class="layer-count">0</span>
+            </label>
+
+            <label class="layer-item">
+              <input id="filter-div" type="checkbox" checked />
+              <span class="swatch swatch-div" aria-hidden="true"></span>
+              <span class="layer-name">Divorces (with Spouse)</span>
+              <span id="count-div" class="layer-count">0</span>
+            </label>
+
+            <label class="layer-item">
+              <input id="filter-deat" type="checkbox" checked />
+              <span class="swatch swatch-deat" aria-hidden="true"></span>
+              <span class="layer-name">Deaths</span>
+              <span id="count-deat" class="layer-count">0</span>
+            </label>
+
+            <label class="layer-item">
+              <input id="filter-buri" type="checkbox" checked />
+              <span class="swatch swatch-buri" aria-hidden="true"></span>
+              <span class="layer-name">Burials</span>
+              <span id="count-buri" class="layer-count">0</span>
+            </label>
+          </div>
+
+          <div class="year-filter">
+            <div class="year-filter-header">
+              <span>Year Range</span>
+              <label class="undated-check">
+                <input id="include-undated" type="checkbox" checked />
+                <span>Include undated</span>
+              </label>
+            </div>
+            <div class="year-inputs">
+              <input id="year-min" type="number" placeholder="From" aria-label="Minimum year" />
+              <span class="dash">–</span>
+              <input id="year-max" type="number" placeholder="To" aria-label="Maximum year" />
+              <button id="year-reset-btn" class="btn btn-ghost btn-xs" type="button">Reset</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Search & Person Inspector -->
+        <section class="card search-card">
+          <div class="card-header">
+            <h2>Find &amp; Filter Map</h2>
+            <div class="header-mini-actions">
+              <button id="clear-search-btn" class="btn btn-ghost btn-xs" type="button" hidden>
+                Clear Search
+              </button>
+              <button id="clear-journey-btn" class="btn btn-ghost btn-xs" type="button" hidden>
+                Clear Path
+              </button>
+            </div>
+          </div>
+          <div class="search-box">
+            <input
+              id="search-input"
+              type="search"
+              placeholder="Filter map by person, spouse, or place..."
+              autocomplete="off"
+            />
+          </div>
+          <div id="search-filter-status" class="search-filter-status" hidden></div>
+          <ul id="search-results" class="search-results"></ul>
+
+          <div id="person-inspector" class="inspector" hidden></div>
+        </section>
+
+        <!-- Geocoding Queue -->
+        <section class="card geocode-card">
+          <div class="card-header">
+            <h2>Place Geocoder</h2>
+            <span id="cache-badge" class="badge muted" title="Places stored in browser cache">0 cached</span>
+          </div>
+
+          <p id="geocode-summary" class="muted-text">
+            Load a GEDCOM file to inspect embedded coordinates and geocode missing places via OpenStreetMap.
+          </p>
+
+          <div id="geocode-progress-wrap" class="progress-wrap" hidden>
+            <div class="progress-bar">
+              <div id="geocode-progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div id="geocode-progress-label" class="progress-label"></div>
+          </div>
+
+          <div class="geocode-actions">
+            <button id="geocode-start-btn" class="btn btn-primary btn-sm" type="button" disabled>
+              Geocode Missing Places
+            </button>
+            <button id="geocode-pause-btn" class="btn btn-secondary btn-sm" type="button" hidden>
+              Pause
+            </button>
+            <button id="view-unmapped-btn" class="btn btn-ghost btn-sm" type="button" disabled>
+              Unmapped (<span id="unmapped-count">0</span>)
+            </button>
+          </div>
+
+          <div class="cache-tools">
+            <button id="export-cache-btn" class="link-btn" type="button">Export Cache</button>
+            <span>·</span>
+            <label class="link-btn">
+              Import Cache
+              <input id="import-cache-input" type="file" accept=".json,application/json" hidden />
+            </label>
+            <span>·</span>
+            <button id="clear-cache-btn" class="link-btn danger" type="button">Clear Cache</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Map Area -->
+      <main class="map-stage">
+        <div id="map" class="map-canvas" aria-label="Interactive genealogy map"></div>
+
+        <!-- Floating Map Controls -->
+        <div class="map-toolbar">
+          <select id="basemap-select" class="basemap-select" aria-label="Basemap style">
+            <option value="osm-standard">OpenStreetMap Standard</option>
+            <option value="osm-light">OpenStreetMap Light</option>
+            <option value="osm-hot">OSM Humanitarian (HOT)</option>
+            <option value="opentopo">OpenTopoMap</option>
+          </select>
+          <button id="fit-bounds-btn" class="btn btn-surface btn-sm" type="button" title="Fit all visible markers">
+            Fit All
+          </button>
+        </div>
+
+        <!-- Legend Pill -->
+        <div class="map-legend">
+          <span class="legend-item"><i class="dot birt"></i> Birth</span>
+          <span class="legend-item"><i class="dot marr"></i> Marriage</span>
+          <span class="legend-item"><i class="dot div"></i> Divorce</span>
+          <span class="legend-item"><i class="dot deat"></i> Death</span>
+          <span class="legend-item"><i class="dot buri"></i> Burial</span>
+        </div>
+
+        <!-- Dropzone Overlay -->
+        <div id="drop-overlay" class="drop-overlay" hidden>
+          <div class="drop-card">
+            <strong>Drop .ged file to visualize</strong>
+            <span>Parses locally in your browser</span>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Unmapped Places Modal -->
+  <dialog id="unmapped-modal" class="modal">
+    <div class="modal-head">
+      <div>
+        <h3>Unmapped Places</h3>
+        <p class="muted-text">Edit a query to manually geocode places with typos or obscure names.</p>
+      </div>
+      <div class="modal-head-actions">
+        <button id="retry-failed-btn" class="btn btn-secondary btn-xs" type="button">Retry Failed</button>
+        <button id="close-unmapped-btn" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+    </div>
+    <div id="unmapped-list" class="unmapped-list"></div>
+  </dialog>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script
+    src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
+    crossorigin=""
+  ></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
